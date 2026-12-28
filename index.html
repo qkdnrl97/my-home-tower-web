@@ -32,7 +32,9 @@
   html, body {
     width: 100%;
     height: 100%;
+    height: 100dvh;
     overflow: hidden;
+    touch-action: manipulation;
     background: #0b0d12;
     color: #f8fafc;
     -webkit-font-smoothing: antialiased;
@@ -44,6 +46,7 @@
     width: 100%;
     max-width: 480px;
     height: 100%;
+    height: 100dvh;
     margin: 0 auto;
     overflow: hidden;
     background: #1a1f2e;
@@ -54,6 +57,7 @@
     display: block;
     width: 100%;
     height: 100%;
+    touch-action: none;
   }
 
   /* 상단 HUD - 단일 서체 및 수치 정렬 통일 */
@@ -562,19 +566,12 @@
     } catch (e) {}
   }
 
-  let W = 0, H = 0;
-  function resize() {
-    W = wrap.clientWidth;
-    H = wrap.clientHeight;
-    canvas.width = W;
-    canvas.height = H;
-  }
-  window.addEventListener('resize', resize);
-  resize();
-
-  const BLOCK_H = 32;
-  const PERFECT_TOL = 7;
-  const INIT_W = 200;
+  let W = 0, H = 0, DPR = 1;
+  let BLOCK_H = 34;
+  const PERFECT_TOL = 8;
+  let INIT_W = 210;
+  let BASE_Y = 520;
+  let inputLockedUntil = 0;
 
   let stack = [];
   let debris = [];
@@ -603,6 +600,68 @@
   let currentPrice = 500;
   let toastTimer = null;
   let tick = 0;
+
+  function computeLayoutMetrics(width, height) {
+    INIT_W = Math.round(Math.min(232, Math.max(182, width * 0.56)));
+    BLOCK_H = Math.round(Math.min(36, Math.max(30, height * 0.044)));
+    BASE_Y = height - Math.max(164, Math.round(height * 0.22));
+  }
+
+  function resize() {
+    const rect = wrap.getBoundingClientRect();
+    const newW = Math.max(280, Math.round(rect.width || wrap.clientWidth || Math.min(window.innerWidth, 480)));
+    const newH = Math.max(480, Math.round(rect.height || wrap.clientHeight || window.innerHeight));
+    const newDpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const prevW = W;
+    const prevH = H;
+    const sizeChanged = newW !== prevW || newH !== prevH || newDpr !== DPR;
+    if (!sizeChanged) return;
+
+    W = newW;
+    H = newH;
+    DPR = newDpr;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    const prevBaseY = BASE_Y;
+    computeLayoutMetrics(W, H);
+
+    if (stack.length > 0) {
+      if (state === 'ready' && score === 0) {
+        stack[0].w = INIT_W;
+        stack[0].h = BLOCK_H;
+        stack[0].x = (W - INIT_W) / 2;
+        stack[0].y = BASE_Y;
+        if (active) {
+          active.w = INIT_W;
+          active.h = BLOCK_H;
+          active.y = BASE_Y - BLOCK_H;
+          const minX = 10;
+          const maxX = Math.max(minX, W - active.w - 10);
+          active.x = Math.min(maxX, Math.max(minX, active.x));
+        }
+      } else if (prevW > 0 && prevH > 0) {
+        const dx = (W - prevW) / 2;
+        const dy = BASE_Y - prevBaseY;
+        for (const b of stack) { b.x += dx; b.y += dy; }
+        if (active) { active.x += dx; active.y += dy; }
+        for (const r of perfectRings) { r.x += dx; r.y += dy; }
+        for (const d of debris) { d.x += dx; d.y += dy; }
+        for (const p of particles) { p.x += dx; p.y += dy; }
+      }
+    }
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resize);
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(resize).observe(wrap);
+  }
+  resize();
 
   function initEnvironment() {
     clouds = [];
@@ -717,10 +776,12 @@
     const top = stack[stack.length - 1];
     const startLeft = score % 2 === 0;
     dir = startLeft ? 1 : -1;
-    speed = Math.min(7.2, 2.6 + score * 0.09);
+    speed = Math.min(7.2, 2.5 + score * 0.085);
     const tier = getTier(score + 1);
+    const minStart = 12;
+    const maxStart = Math.max(minStart, W - top.w - 12);
     active = {
-      x: startLeft ? -top.w + 20 : W - 20,
+      x: startLeft ? minStart : maxStart,
       y: top.y - BLOCK_H,
       w: top.w,
       h: BLOCK_H,
@@ -733,10 +794,11 @@
   }
 
   function resetGame() {
+    resize();
     const baseTier = getTier(0);
     stack = [{
       x: (W - INIT_W) / 2,
-      y: H - 140,
+      y: BASE_Y,
       w: INIT_W,
       h: BLOCK_H,
       color: baseTier.color,
@@ -758,6 +820,7 @@
     doubled = false;
     currentPrice = 500;
     state = 'ready';
+    inputLockedUntil = performance.now() + 260;
     startHint.style.display = 'block';
     resultOverlay.style.display = 'none';
     sharedOverlay.style.display = 'none';
@@ -790,6 +853,7 @@
   }
 
   function placeBlock() {
+    if (performance.now() < inputLockedUntil) return;
     if (state === 'gameover' || sharedOverlay.style.display === 'flex') return;
     if (state === 'ready') {
       state = 'playing';
@@ -1062,15 +1126,16 @@
     }
   });
 
-  btnRevive.addEventListener('click', () => runAdSimulation('revive'));
-  btnDouble.addEventListener('click', () => runAdSimulation('double'));
-  btnRetry.addEventListener('click', resetGame);
-  btnStartChallenge.addEventListener('click', () => {
+  btnRevive.addEventListener('click', (e) => { e.stopPropagation(); runAdSimulation('revive'); });
+  btnDouble.addEventListener('click', (e) => { e.stopPropagation(); runAdSimulation('double'); });
+  btnRetry.addEventListener('click', (e) => { e.stopPropagation(); resetGame(); });
+  btnStartChallenge.addEventListener('click', (e) => {
+    e.stopPropagation();
     try {
       if (window.history && window.history.replaceState && window.location.search) {
         window.history.replaceState({}, '', window.location.pathname);
       }
-    } catch (e) {}
+    } catch (err) {}
     resetGame();
   });
 
@@ -1269,6 +1334,15 @@
     ctx.save();
     ctx.translate(0, cameraY);
 
+    // 건물 기초 지반
+    if (stack.length > 0) {
+      const base = stack[0];
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(base.x - 10, base.y + base.h, base.w + 20, 14);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(base.x - 18, base.y + base.h + 14, base.w + 36, Math.max(120, H - base.y));
+    }
+
     for (let i = 0; i < stack.length; i++) {
       drawBlock(stack[i], i === stack.length - 1);
     }
@@ -1288,8 +1362,9 @@
 
     if (active && state !== 'gameover' && sharedOverlay.style.display !== 'flex') {
       active.x += dir * speed;
-      if (active.x + active.w > W + 40) dir = -1;
-      if (active.x < -40) dir = 1;
+      const overshoot = Math.min(20, active.w * 0.12);
+      if (active.x + active.w > W + overshoot) dir = -1;
+      if (active.x < -overshoot) dir = 1;
       drawBlock(active, false);
     }
 
@@ -1335,6 +1410,8 @@
 
   resetGame();
   checkSharedParams();
+  requestAnimationFrame(() => resize());
+  window.addEventListener('load', () => resize());
   draw();
 })();
 </script>
