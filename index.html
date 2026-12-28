@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="내 집 마련 타워 · 등기사항전부증명서" />
+<meta property="og:description" content="층수를 쌓아 내 집 시세를 올리고 등기부등본 기록을 친구와 공유해 보세요." />
+<title>내 집 마련 타워</title>
+<style>
+  :root {
+    --font-main: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Roboto", sans-serif;
+    --paper-bg: #fcfaf5;
+    --paper-sub: #f3eee4;
+    --ink-primary: #1c1917;
+    --ink-secondary: #575047;
+    --ink-muted: #78716c;
+    --ink-accent: #b91c1c;
+    --border-strong: #292524;
+    --border-soft: #d6cfc2;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: var(--font-main);
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b0d12;
+    color: #f8fafc;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  #gameWrap {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    height: 100%;
+    margin: 0 auto;
+    overflow: hidden;
+    background: #1a1f2e;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.72);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* 상단 HUD - 단일 서체 및 수치 정렬 통일 */
+  #hud {
+    position: absolute;
+    top: 22px;
+    left: 16px;
+    right: 16px;
+    text-align: center;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  #tierBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(11, 13, 18, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #f1f5f9;
+    margin-bottom: 8px;
+    backdrop-filter: blur(6px);
+  }
+
+  #floorText {
+    font-size: 52px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: #ffffff;
+    text-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  }
+
+  #priceText {
+    margin-top: 6px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: #fde047;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  }
+
+  #comboBadge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.18);
+    border: 1px solid rgba(125, 211, 252, 0.4);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: #bae6fd;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+
+  /* 토스트 알림 */
+  #toast {
+    position: absolute;
+    top: 158px;
+    left: 50%;
+    transform: translateX(-50%) scale(0.96);
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 45;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+    white-space: nowrap;
+    backdrop-filter: blur(6px);
+  }
+
+  #startHint {
+    position: absolute;
+    bottom: 92px;
+    left: 16px;
+    right: 16px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: rgba(248, 250, 252, 0.94);
+    pointer-events: none;
+    z-index: 10;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.95; transform: translateY(0); }
+    50% { opacity: 0.45; transform: translateY(-2px); }
+  }
+
+  #adBanner {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 50px;
+    background: #0d0f14;
+    border-top: 1px solid #222733;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: #8b95a7;
+    z-index: 15;
+  }
+
+  /* 결과 / 공유 오버레이 공통 */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(9, 11, 16, 0.82);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 30;
+    backdrop-filter: blur(4px);
+    overflow-y: auto;
+  }
+
+  .deedCard {
+    width: 100%;
+    max-width: 352px;
+    background: var(--paper-bg);
+    color: var(--ink-primary);
+    border: 2px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 18px 18px 16px;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+    position: relative;
+  }
+
+  .deedHeader {
+    position: relative;
+    text-align: center;
+    padding-bottom: 12px;
+    margin-bottom: 10px;
+    border-bottom: 2px solid var(--border-strong);
+  }
+
+  .deedSubBadge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+    margin-bottom: 4px;
+  }
+
+  .deedTitle {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--ink-primary);
+    line-height: 1.25;
+  }
+
+  .deedStamp {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    width: 42px;
+    height: 42px;
+    border: 2px solid rgba(185, 28, 28, 0.72);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: 0.05em;
+    color: rgba(185, 28, 28, 0.82);
+    transform: rotate(-8deg);
+    pointer-events: none;
+  }
+
+  .sharedNotice {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+
+  .deedTable {
+    width: 100%;
+    margin-bottom: 12px;
+  }
+
+  .deedRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 36px;
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--border-soft);
+  }
+
+  .deedRow:last-child {
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .deedLabel {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink-secondary);
+    flex-shrink: 0;
+  }
+
+  .deedValue {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-primary);
+    text-align: right;
+  }
+
+  .deedValueAccent {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink-accent);
+  }
+
+  .deedSubValue {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    margin-left: 4px;
+  }
+
+  #ownerInput {
+    width: 146px;
+    border: none;
+    border-bottom: 1.5px solid #a8a29e;
+    background: transparent;
+    padding: 2px 4px;
+    text-align: right;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink-primary);
+    outline: none;
+    user-select: text;
+    border-radius: 0;
+  }
+
+  #ownerInput:focus {
+    border-bottom-color: var(--ink-accent);
+  }
+
+  #ownerInput::placeholder {
+    color: #a8a29e;
+    font-weight: 500;
+  }
+
+  .deedComment {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--paper-sub);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.55;
+    letter-spacing: -0.02em;
+    color: var(--ink-secondary);
+    text-align: left;
+  }
+
+  .btnGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .btn {
+    width: 100%;
+    height: 42px;
+    border: none;
+    border-radius: 8px;
+    padding: 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .btn-revive { background: #15803d; color: #ffffff; }
+  .btn-double { background: #b45309; color: #ffffff; }
+  .btn-save { background: #292524; color: #ffffff; }
+  .btn-link { background: #1d4ed8; color: #ffffff; }
+  .btn-retry { background: #e7e2d7; color: #1c1917; }
+  .btn-challenge { background: #b91c1c; color: #ffffff; height: 46px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="gameWrap">
+  <canvas id="canvas"></canvas>
+
+  <div id="hud">
+    <div id="tierBadge">반지하·고시원</div>
+    <div id="floorText">0층</div>
+    <div id="priceText">평가 시세 500만 원</div>
+    <div id="comboBadge"></div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="startHint">화면을 탭해 1층부터 쌓아 올리세요</div>
+
+  <!-- 내 결과 등기사항전부증명서 -->
+  <div id="resultOverlay" class="overlay">
+    <div class="deedCard">
+      <div class="deedHeader">
+        <div class="deedSubBadge">2026 내 집 마련 타워 공식 기록</div>
+        <div class="deedTitle">등기사항전부증명서</div>
+        <div class="deedStamp"><span>등기</span><span>완료</span></div>
+      </div>
+
+      <div class="deedTable">
+        <div class="deedRow">
+          <span class="deedLabel">건축주 (소유자)</span>
+          <input id="ownerInput" type="text" maxlength="12" placeholder="이름 입력" aria-label="건축주 이름" />
+        </div>
+        <div class="deedRow">
+          <span class="deedLabel">달성 층수</span>
+          <span class="deedValue"><span id="resFloor">0층</span><span class="deedSubValue" id="resBest">(최고 0층)</span></span>
+        </div>
+        <div class="deedRow">
+          <span class="deedLabel">최대 퍼펙트</span>
+          <span class="deedValue" id="resCombo">0연속</span>
+        </div>
+        <div class="deedRow">
+          <span class="deedLabel">평가 시세</span>
+          <span class="deedValue deedValueAccent" id="resPrice">500만 원</span>
+        </div>
+        <div class="deedRow">
+          <span class="deedLabel">자산 등급</span>
+          <span class="deedValue" id="resTier">반지하·고시원</span>
+        </div>
+      </div>
+
+      <div id="deedComment" class="deedComment">영끌에 실패했습니다. 광고를 보고 1회 긴급 복구에 도전해 보세요.</div>
+
+      <div class="btnGrid">
+        <button class="btn btn-revive" id="btnRevive">광고 · 1회 복구</button>
+        <button class="btn btn-double" id="btnDouble">광고 · 시세 2배</button>
+      </div>
+      <div class="btnGrid">
+        <button class="btn btn-save" id="btnSavePng">등기부 PNG 저장</button>
+        <button class="btn btn-link" id="btnShareLink">친구에게 링크 공유</button>
+      </div>
+      <button class="btn btn-retry" id="btnRetry">다시 짓기</button>
+    </div>
+  </div>
+
+  <!-- 친구 공유 링크 수신 뷰어 -->
+  <div id="sharedOverlay" class="overlay">
+    <div class="deedCard">
+      <div class="deedHeader">
+        <div class="deedSubBadge">공유된 2026 공식 기록</div>
+        <div class="deedTitle">등기사항전부증명서</div>
+        <div class="deedStamp"><span>열람</span><span>전용</span></div>
+      </div>
+
+      <div class="sharedNotice" id="sharedNoticeText">건축주님의 내 집 기록이 도착했습니다.</div>
+
+      <div class="deedTable">
+        <div class="deedRow">
+          <span class="deedLabel">건축주 (소유자)</span>
+          <span class="deedValue" id="sharedOwner">무명 건축주</span>
+        </div>
+        <div class="deedRow">
+          <span class="deedLabel">달성 층수</span>
+          <span class="deedValue" id="sharedFloor">0층</span>
+        </div>
+        <div class="deedRow">
+          <span class="deedLabel">최대 퍼펙트</span>
+          <span class="deedValue" id="sharedCombo">0연속</span>
+        </div>
+        <div class="deedRow">
+          <span class="deedLabel">평가 시세</span>
+          <span class="deedValue deedValueAccent" id="sharedPrice">500만 원</span>
+        </div>
+        <div class="deedRow">
+          <span class="deedLabel">자산 등급</span>
+          <span class="deedValue" id="sharedTier">반지하·고시원</span>
+        </div>
+      </div>
+
+      <div id="sharedComment" class="deedComment"></div>
+      <button class="btn btn-challenge" id="btnStartChallenge">나도 내 집 짓기 도전</button>
+    </div>
+  </div>
+
+  <div id="adBanner">AdMob 하단 배너 영역 (320×50)</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('gameWrap');
+
+  const tierBadge = document.getElementById('tierBadge');
+  const floorText = document.getElementById('floorText');
+  const priceText = document.getElementById('priceText');
+  const comboBadge = document.getElementById('comboBadge');
+  const toastEl = document.getElementById('toast');
+  const startHint = document.getElementById('startHint');
+  const resultOverlay = document.getElementById('resultOverlay');
+  const sharedOverlay = document.getElementById('sharedOverlay');
+
+  const ownerInput = document.getElementById('ownerInput');
+  const resFloor = document.getElementById('resFloor');
+  const resBest = document.getElementById('resBest');
+  const resCombo = document.getElementById('resCombo');
+  const resPrice = document.getElementById('resPrice');
+  const resTier = document.getElementById('resTier');
+  const deedComment = document.getElementById('deedComment');
+
+  const sharedNoticeText = document.getElementById('sharedNoticeText');
+  const sharedOwner = document.getElementById('sharedOwner');
+  const sharedFloor = document.getElementById('sharedFloor');
+  const sharedCombo = document.getElementById('sharedCombo');
+  const sharedPrice = document.getElementById('sharedPrice');
+  const sharedTier = document.getElementById('sharedTier');
+  const sharedComment = document.getElementById('sharedComment');
+
+  const btnRevive = document.getElementById('btnRevive');
+  const btnDouble = document.getElementById('btnDouble');
+  const btnSavePng = document.getElementById('btnSavePng');
+  const btnShareLink = document.getElementById('btnShareLink');
+  const btnRetry = document.getElementById('btnRetry');
+  const btnStartChallenge = document.getElementById('btnStartChallenge');
+
+  const FONT_STACK = '"Pretendard Variable", "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+
+  ownerInput.value = localStorage.getItem('tower_owner') || '';
+  ownerInput.addEventListener('input', () => {
+    localStorage.setItem('tower_owner', ownerInput.value.trim());
+  });
+
+  function getOwnerName() {
+    const v = ownerInput.value.trim();
+    return v || '무명 건축주';
+  }
+
+  let audioCtx = null;
+  function playNote(freq, duration = 0.12, type = 'triangle', vol = 0.18) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  let W = 0, H = 0;
+  function resize() {
+    W = wrap.clientWidth;
+    H = wrap.clientHeight;
+    canvas.width = W;
+    canvas.height = H;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const BLOCK_H = 32;
+  const PERFECT_TOL = 7;
+  const INIT_W = 200;
+
+  let stack = [];
+  let debris = [];
+  let particles = [];
+  let perfectRings = [];
+  let clouds = [];
+  let stars = [];
+  let planes = [];
+  let cityFar = [];
+  let cityNear = [];
+
+  let active = null;
+  let score = 0;
+  let best = Number(localStorage.getItem('tower_best') || 0);
+  let combo = 0;
+  let maxCombo = 0;
+  let cameraY = 0;
+  let targetCameraY = 0;
+  let shakeTime = 0;
+  let shakeMag = 0;
+  let state = 'ready';
+  let dir = 1;
+  let speed = 2.6;
+  let usedRevive = false;
+  let doubled = false;
+  let currentPrice = 500;
+  let toastTimer = null;
+  let tick = 0;
+
+  function initEnvironment() {
+    clouds = [];
+    for (let i = 0; i < 10; i++) {
+      clouds.push({
+        x: Math.random() * 520,
+        y: Math.random() * 900 - 200,
+        s: 0.6 + Math.random() * 0.9,
+        v: 0.15 + Math.random() * 0.25
+      });
+    }
+    stars = [];
+    for (let i = 0; i < 65; i++) {
+      stars.push({
+        x: Math.random() * 480,
+        y: Math.random() * 900,
+        r: 0.8 + Math.random() * 1.8,
+        p: Math.random() * Math.PI * 2
+      });
+    }
+    planes = [
+      { x: 60, y: 180, v: 0.9, dir: 1 },
+      { x: 420, y: 310, v: 0.7, dir: -1 }
+    ];
+    cityFar = [];
+    for (let x = 0; x < 520; x += 38) {
+      cityFar.push({ x, w: 30 + Math.random() * 16, h: 120 + Math.random() * 170 });
+    }
+    cityNear = [];
+    for (let x = -10; x < 520; x += 48) {
+      cityNear.push({ x, w: 38 + Math.random() * 20, h: 80 + Math.random() * 130 });
+    }
+  }
+  initEnvironment();
+
+  function getTier(floor) {
+    if (floor < 10) return { name: '반지하·고시원', color: '#6b7280', side: '#4b5563', accent: '#9ca3af', bg1: '#1b2030', bg2: '#2d3748', win: '#fde68a', style: 'basement' };
+    if (floor < 25) return { name: '붉은 벽돌 빌라', color: '#b45309', side: '#78350f', accent: '#d97706', bg1: '#1e2942', bg2: '#475569', win: '#fef08a', style: 'villa' };
+    if (floor < 50) return { name: '한강뷰 신축 아파트', color: '#0284c7', side: '#0369a1', accent: '#38bdf8', bg1: '#1d4ed8', bg2: '#fb923c', win: '#e0f2fe', style: 'apt' };
+    if (floor < 100) return { name: '초고층 펜트하우스', color: '#6d28d9', side: '#4c1d95', accent: '#c4b5fd', bg1: '#0f172a', bg2: '#2563eb', win: '#f5f3ff', style: 'pent' };
+    return { name: '상위 0.1% 우주 건물주', color: '#d97706', side: '#92400e', accent: '#fde047', bg1: '#05070d', bg2: '#1e293b', win: '#fef08a', style: 'space' };
+  }
+
+  function getComment(floor) {
+    if (floor >= 100) return '대기권을 돌파한 상위 0.1% 자산가입니다. 이제 지구 밖 부동산을 고민할 차례입니다.';
+    if (floor >= 50) return '한강뷰를 넘어 초고층 펜트하우스에 입성했습니다. 높은 층수만큼 바람도 강합니다.';
+    if (floor >= 25) return '한강뷰 신축 입성에 성공했습니다. 조금만 더 집중하면 펜트하우스가 눈앞입니다.';
+    if (floor >= 10) return '반지하를 탈출해 빌라 건물주가 되었습니다. 다음 목표는 신축 아파트입니다.';
+    return '영끌에 실패했습니다. 경매로 넘어가기 전에 1회 긴급 복구로 다시 도전해 보세요.';
+  }
+
+  function calcPrice(floor) {
+    if (floor <= 0) return 500;
+    if (floor < 10) return 500 + floor * 250;
+    if (floor < 25) return 3000 + (floor - 10) * 1500;
+    if (floor < 50) return 25500 + (floor - 25) * 4500;
+    return 138000 + (floor - 50) * 12000;
+  }
+
+  function formatPrice(manwon) {
+    if (manwon >= 10000) {
+      const eok = Math.floor(manwon / 10000);
+      const rest = manwon % 10000;
+      if (rest === 0) return `${eok.toLocaleString()}억 원`;
+      const cheon = Math.floor(rest / 1000);
+      if (cheon > 0 && rest % 1000 === 0) return `${eok.toLocaleString()}억 ${cheon}천만 원`;
+      return `${eok.toLocaleString()}억 ${rest.toLocaleString()}만 원`;
+    }
+    return `${manwon.toLocaleString()}만 원`;
+  }
+
+  function showToast(msg, color = '#ffffff') {
+    toastEl.textContent = msg;
+    toastEl.style.color = color;
+    toastEl.style.opacity = '1';
+    toastEl.style.transform = 'translateX(-50%) scale(1)';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.style.opacity = '0';
+      toastEl.style.transform = 'translateX(-50%) scale(0.96)';
+    }, 1050);
+  }
+
+  function spawnParticles(x, y, w, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: x + Math.random() * w,
+        y: y + Math.random() * 6,
+        vx: (Math.random() - 0.5) * 5.2,
+        vy: -1.5 - Math.random() * 3.8,
+        life: 1,
+        r: 2 + Math.random() * 3,
+        color
+      });
+    }
+  }
+
+  function updateHud() {
+    const tier = getTier(score);
+    tierBadge.textContent = tier.name;
+    floorText.textContent = `${score}층`;
+    priceText.textContent = `평가 시세 ${formatPrice(currentPrice)}`;
+    if (combo >= 2) {
+      comboBadge.textContent = `${combo}연속 퍼펙트`;
+      comboBadge.style.opacity = '1';
+    } else {
+      comboBadge.style.opacity = '0';
+    }
+  }
+
+  function spawnActive() {
+    const top = stack[stack.length - 1];
+    const startLeft = score % 2 === 0;
+    dir = startLeft ? 1 : -1;
+    speed = Math.min(7.2, 2.6 + score * 0.09);
+    const tier = getTier(score + 1);
+    active = {
+      x: startLeft ? -top.w + 20 : W - 20,
+      y: top.y - BLOCK_H,
+      w: top.w,
+      h: BLOCK_H,
+      color: tier.color,
+      side: tier.side,
+      accent: tier.accent,
+      win: tier.win,
+      style: tier.style
+    };
+  }
+
+  function resetGame() {
+    const baseTier = getTier(0);
+    stack = [{
+      x: (W - INIT_W) / 2,
+      y: H - 140,
+      w: INIT_W,
+      h: BLOCK_H,
+      color: baseTier.color,
+      side: baseTier.side,
+      accent: baseTier.accent,
+      win: baseTier.win,
+      style: baseTier.style
+    }];
+    debris = [];
+    particles = [];
+    perfectRings = [];
+    score = 0;
+    combo = 0;
+    maxCombo = 0;
+    cameraY = 0;
+    targetCameraY = 0;
+    shakeTime = 0;
+    usedRevive = false;
+    doubled = false;
+    currentPrice = 500;
+    state = 'ready';
+    startHint.style.display = 'block';
+    resultOverlay.style.display = 'none';
+    sharedOverlay.style.display = 'none';
+    btnRevive.disabled = false;
+    btnDouble.disabled = false;
+    updateHud();
+    spawnActive();
+  }
+
+  function triggerGameOver() {
+    state = 'gameover';
+    shakeTime = 16;
+    shakeMag = 7;
+    if (score > best) {
+      best = score;
+      localStorage.setItem('tower_best', String(best));
+    }
+    playNote(150, 0.35, 'sawtooth', 0.22);
+
+    resFloor.textContent = `${score}층`;
+    resBest.textContent = `(최고 ${best}층)`;
+    resCombo.textContent = `${maxCombo}연속`;
+    resPrice.textContent = formatPrice(currentPrice);
+    resTier.textContent = getTier(score).name;
+    deedComment.textContent = getComment(score);
+
+    btnRevive.disabled = usedRevive;
+    btnDouble.disabled = doubled;
+    resultOverlay.style.display = 'flex';
+  }
+
+  function placeBlock() {
+    if (state === 'gameover' || sharedOverlay.style.display === 'flex') return;
+    if (state === 'ready') {
+      state = 'playing';
+      startHint.style.display = 'none';
+    }
+
+    const top = stack[stack.length - 1];
+    const diff = active.x - top.x;
+
+    if (Math.abs(diff) <= PERFECT_TOL) {
+      combo += 1;
+      if (combo > maxCombo) maxCombo = combo;
+      let newW = top.w;
+      if (combo >= 3) {
+        newW = Math.min(INIT_W, top.w + 10);
+        showToast(`재개발 호재 · ${combo}연속 퍼펙트`, '#fde047');
+      } else {
+        showToast('퍼펙트 정렬', '#7dd3fc');
+      }
+      const placed = {
+        x: top.x - (newW - top.w) / 2,
+        y: active.y,
+        w: newW,
+        h: BLOCK_H,
+        color: active.color,
+        side: active.side,
+        accent: active.accent,
+        win: active.win,
+        style: active.style
+      };
+      stack.push(placed);
+      perfectRings.push({ x: placed.x, y: placed.y, w: placed.w, h: placed.h, life: 1 });
+      spawnParticles(placed.x, placed.y, placed.w, '#fde047', 14);
+      const scaleFreq = 261.63 * Math.pow(2, Math.min(combo, 12) / 12);
+      playNote(scaleFreq, 0.14, 'triangle', 0.2);
+    } else {
+      combo = 0;
+      const overlap = top.w - Math.abs(diff);
+      if (overlap <= 0) {
+        debris.push({ x: active.x, y: active.y, w: active.w, h: BLOCK_H, vx: dir * 2, vy: -1, rot: 0, vr: dir * 0.06, color: active.color });
+        triggerGameOver();
+        return;
+      }
+
+      const cutX = diff > 0 ? active.x + overlap : active.x;
+      debris.push({
+        x: cutX, y: active.y, w: Math.abs(diff), h: BLOCK_H,
+        vx: diff > 0 ? 1.8 : -1.8, vy: -0.5, rot: 0, vr: diff > 0 ? 0.05 : -0.05,
+        color: active.color
+      });
+
+      const newX = diff > 0 ? active.x : top.x;
+      stack.push({
+        x: newX, y: active.y, w: overlap, h: BLOCK_H,
+        color: active.color, side: active.side, accent: active.accent, win: active.win, style: active.style
+      });
+      shakeTime = 7;
+      shakeMag = 3.5;
+      spawnParticles(cutX, active.y + BLOCK_H / 2, Math.abs(diff), '#fca5a5', 8);
+      showToast('평수 축소', '#fca5a5');
+      playNote(210, 0.1, 'sine', 0.16);
+    }
+
+    score += 1;
+    currentPrice = calcPrice(score) * (doubled ? 2 : 1);
+    updateHud();
+
+    if (score > 4) targetCameraY += BLOCK_H;
+    spawnActive();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    placeBlock();
+  });
+
+  function runAdSimulation(type) {
+    if (typeof window.NativeAdBridge !== 'undefined' && window.NativeAdBridge.showRewarded) {
+      window.NativeAdBridge.showRewarded(type);
+      return;
+    }
+    window.onAdMobReward(type);
+  }
+
+  window.onAdMobReward = function(type) {
+    if (type === 'revive' && !usedRevive) {
+      usedRevive = true;
+      resultOverlay.style.display = 'none';
+      state = 'playing';
+      const top = stack[stack.length - 1];
+      top.w = Math.max(top.w, 120);
+      spawnActive();
+      showToast('긴급 복구 완료', '#86efac');
+    } else if (type === 'double' && !doubled) {
+      doubled = true;
+      currentPrice = calcPrice(score) * 2;
+      resPrice.textContent = formatPrice(currentPrice);
+      priceText.textContent = `평가 시세 ${formatPrice(currentPrice)}`;
+      btnDouble.disabled = true;
+      showToast('역세권 호재 · 시세 2배 적용', '#fde047');
+    }
+  };
+
+  function generateDeedPngDataUrl() {
+    const out = document.createElement('canvas');
+    out.width = 720;
+    out.height = 960;
+    const o = out.getContext('2d');
+
+    const owner = getOwnerName();
+    const tierName = getTier(score).name;
+    const priceLabel = formatPrice(currentPrice);
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+
+    // 배경 및 공식 이중 테두리
+    o.fillStyle = '#fcfaf5';
+    o.fillRect(0, 0, 720, 960);
+    o.strokeStyle = '#292524';
+    o.lineWidth = 8;
+    o.strokeRect(28, 28, 664, 904);
+    o.lineWidth = 2;
+    o.strokeRect(42, 42, 636, 876);
+
+    // 상단 문서 헤더
+    o.textAlign = 'center';
+    o.fillStyle = '#78716c';
+    o.font = `700 20px ${FONT_STACK}`;
+    o.fillText('2026 내 집 마련 타워 공식 기록', 360, 108);
+
+    o.fillStyle = '#1c1917';
+    o.font = `800 44px ${FONT_STACK}`;
+    o.fillText('등기사항전부증명서', 360, 168);
+
+    // 구분선
+    o.strokeStyle = '#292524';
+    o.lineWidth = 4;
+    o.beginPath();
+    o.moveTo(72, 204);
+    o.lineTo(648, 204);
+    o.stroke();
+
+    // 우측 상단 등기완료 직인
+    o.save();
+    o.translate(596, 128);
+    o.rotate(-0.14);
+    o.strokeStyle = 'rgba(185, 28, 28, 0.8)';
+    o.lineWidth = 4;
+    o.strokeRect(-40, -40, 80, 80);
+    o.fillStyle = 'rgba(185, 28, 28, 0.85)';
+    o.font = `800 22px ${FONT_STACK}`;
+    o.fillText('등기', 0, -6);
+    o.fillText('완료', 0, 24);
+    o.restore();
+
+    // 표 항목 (통일된 크기·굵기·간격)
+    const rows = [
+      { label: '건축주 (소유자)', value: owner, accent: false },
+      { label: '달성 층수', value: `${score}층 (최고 ${best}층)`, accent: false },
+      { label: '최대 퍼펙트', value: `${maxCombo}연속`, accent: false },
+      { label: '평가 시세', value: priceLabel, accent: true },
+      { label: '자산 등급', value: tierName, accent: false }
+    ];
+
+    let y = 278;
+    for (const row of rows) {
+      o.textAlign = 'left';
+      o.fillStyle = '#575047';
+      o.font = `600 26px ${FONT_STACK}`;
+      o.fillText(row.label, 84, y);
+
+      o.textAlign = 'right';
+      o.fillStyle = row.accent ? '#b91c1c' : '#1c1917';
+      o.font = row.accent ? `800 32px ${FONT_STACK}` : `700 28px ${FONT_STACK}`;
+      o.fillText(row.value, 636, y);
+
+      o.strokeStyle = '#d6cfc2';
+      o.lineWidth = 2;
+      o.setLineDash([6, 6]);
+      o.beginPath();
+      o.moveTo(84, y + 26);
+      o.lineTo(636, y + 26);
+      o.stroke();
+      o.setLineDash([]);
+      y += 84;
+    }
+
+    // 평가 코멘트 박스
+    o.fillStyle = '#f3eee4';
+    o.fillRect(84, 700, 552, 108);
+    o.textAlign = 'center';
+    o.fillStyle = '#443e37';
+    o.font = `500 22px ${FONT_STACK}`;
+    const comment = getComment(score);
+    const mid = Math.ceil(comment.length / 2);
+    const splitIdx = comment.indexOf(' ', mid - 6);
+    if (splitIdx > 0 && comment.length > 26) {
+      o.fillText(comment.slice(0, splitIdx), 360, 744);
+      o.fillText(comment.slice(splitIdx + 1), 360, 780);
+    } else {
+      o.fillText(comment, 360, 762);
+    }
+
+    // 하단 발급 정보
+    o.fillStyle = '#78716c';
+    o.font = `600 20px ${FONT_STACK}`;
+    o.fillText(`발급일자 ${dateStr} · 내 집 마련 타워`, 360, 872);
+
+    return out.toDataURL('image/png');
+  }
+
+  function buildShareUrl() {
+    const params = new URLSearchParams({
+      owner: getOwnerName(),
+      floor: String(score),
+      price: String(currentPrice),
+      combo: String(maxCombo),
+      grade: getTier(score).name,
+      doubled: doubled ? '1' : '0'
+    });
+    const base = (window.location.origin && window.location.origin !== 'null' && !window.location.href.startsWith('https://appassets.androidplatform.net'))
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://qkdnrl97.github.io/my-home-tower-web/';
+    return `${base}?${params.toString()}`;
+  }
+
+  btnSavePng.addEventListener('click', () => {
+    const dataUrl = generateDeedPngDataUrl();
+    const fileName = `my_home_${score}F.png`;
+
+    if (window.AndroidBridge && typeof window.AndroidBridge.savePngBase64 === 'function') {
+      const ok = window.AndroidBridge.savePngBase64(dataUrl, fileName);
+      if (ok) showToast('등기부 PNG를 갤러리에 저장했습니다', '#86efac');
+      return;
+    }
+
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = fileName;
+    a.click();
+    showToast('등기부 PNG 이미지를 저장했습니다', '#86efac');
+  });
+
+  btnShareLink.addEventListener('click', async () => {
+    const owner = getOwnerName();
+    const shareUrl = buildShareUrl();
+    const shareText = `[내 집 마련 타워] ${owner}님의 등기사항전부증명서\n달성 ${score}층 · 시세 ${formatPrice(currentPrice)} (${getTier(score).name})\n${shareUrl}`;
+
+    if (window.AndroidBridge && typeof window.AndroidBridge.shareText === 'function') {
+      window.AndroidBridge.shareText('내 집 마련 타워 등기사항전부증명서', shareText);
+      return;
+    }
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: '내 집 마련 타워 등기사항전부증명서',
+          text: `${owner}님의 기록: ${score}층 · ${formatPrice(currentPrice)}`,
+          url: shareUrl
+        });
+        return;
+      } catch (e) {}
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast('공유 링크를 클립보드에 복사했습니다', '#93c5fd');
+    } catch (e) {
+      showToast('링크 복사를 지원하지 않는 환경입니다', '#fca5a5');
+    }
+  });
+
+  btnRevive.addEventListener('click', () => runAdSimulation('revive'));
+  btnDouble.addEventListener('click', () => runAdSimulation('double'));
+  btnRetry.addEventListener('click', resetGame);
+  btnStartChallenge.addEventListener('click', () => {
+    try {
+      if (window.history && window.history.replaceState && window.location.search) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    } catch (e) {}
+    resetGame();
+  });
+
+  function checkSharedParams() {
+    const params = new URLSearchParams(window.location.search);
+    const f = params.get('floor') || params.get('result');
+    if (f === null) return false;
+
+    const parsedFloor = Math.max(0, parseInt(f, 10) || 0);
+    const parsedPrice = Math.max(500, parseInt(params.get('price') || '', 10) || calcPrice(parsedFloor));
+    const parsedCombo = Math.max(0, parseInt(params.get('combo') || '0', 10) || 0);
+    const parsedOwner = (params.get('owner') || '무명 건축주').slice(0, 12);
+    const parsedGrade = params.get('grade') || getTier(parsedFloor).name;
+
+    sharedNoticeText.textContent = `${parsedOwner}님의 내 집 등기부 기록이 도착했습니다.`;
+    sharedOwner.textContent = parsedOwner;
+    sharedFloor.textContent = `${parsedFloor}층`;
+    sharedCombo.textContent = `${parsedCombo}연속`;
+    sharedPrice.textContent = formatPrice(parsedPrice);
+    sharedTier.textContent = parsedGrade;
+    sharedComment.textContent = getComment(parsedFloor);
+    sharedOverlay.style.display = 'flex';
+    return true;
+  }
+
+  // 배경 그리기 (층수별 패럴랙스)
+  function drawBackground(tier) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, tier.bg1);
+    grad.addColorStop(1, tier.bg2);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    const starAlpha = score >= 45 ? Math.min(1, (score - 45) / 30) : (score < 15 ? 0.35 : 0.15);
+    for (const s of stars) {
+      const a = starAlpha * (0.45 + 0.55 * Math.sin(tick * 0.04 + s.p));
+      ctx.fillStyle = `rgba(255,255,255,${a})`;
+      ctx.beginPath();
+      ctx.arc(s.x % W, (s.y + cameraY * 0.05) % H, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (score < 25) {
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+      ctx.beginPath();
+      ctx.arc(W - 72, 135 + cameraY * 0.03, 24, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (score < 50) {
+      const sunY = H - 240 + (score - 25) * 3;
+      const sg = ctx.createRadialGradient(W * 0.5, sunY, 10, W * 0.5, sunY, 120);
+      sg.addColorStop(0, 'rgba(254, 215, 170, 0.9)');
+      sg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(W * 0.5, sunY, 120, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (score >= 12) {
+      ctx.fillStyle = score >= 50 ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.28)';
+      for (const c of clouds) {
+        c.x += c.v;
+        if (c.x > W + 80) c.x = -80;
+        const cy = (c.y + cameraY * 0.18) % (H + 160) - 60;
+        ctx.beginPath();
+        ctx.arc(c.x, cy, 18 * c.s, 0, Math.PI * 2);
+        ctx.arc(c.x + 18 * c.s, cy - 8 * c.s, 22 * c.s, 0, Math.PI * 2);
+        ctx.arc(c.x + 38 * c.s, cy, 17 * c.s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    if (score >= 40 && score < 95) {
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      for (const p of planes) {
+        p.x += p.v * p.dir;
+        if (p.dir === 1 && p.x > W + 60) p.x = -60;
+        if (p.dir === -1 && p.x < -60) p.x = W + 60;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(p.dir, 1);
+        ctx.fillRect(-14, -2, 28, 4);
+        ctx.fillRect(-4, -8, 7, 16);
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.fillRect(-46, -1, 30, 2);
+        ctx.restore();
+      }
+    }
+
+    const farYOffset = cameraY * 0.15;
+    if (farYOffset < H + 260) {
+      ctx.fillStyle = score >= 25 && score < 50 ? 'rgba(30, 58, 138, 0.45)' : 'rgba(15, 23, 42, 0.55)';
+      for (const b of cityFar) {
+        const by = H - b.h + farYOffset;
+        ctx.fillRect(b.x, by, b.w, b.h + 120);
+      }
+    }
+
+    const nearYOffset = cameraY * 0.38;
+    if (nearYOffset < H + 220) {
+      ctx.fillStyle = '#111827';
+      for (const b of cityNear) {
+        const by = H - b.h + nearYOffset;
+        ctx.fillRect(b.x, by, b.w, b.h + 140);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.32)';
+        for (let wy = by + 12; wy < H + nearYOffset - 10; wy += 18) {
+          for (let wx = b.x + 6; wx < b.x + b.w - 10; wx += 12) {
+            if ((wx + wy) % 3 !== 0) ctx.fillRect(wx, wy, 5, 7);
+          }
+        }
+        ctx.fillStyle = '#111827';
+      }
+
+      const streetY = H - 108 + nearYOffset;
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(0, streetY, W, 160);
+
+      const lampPositions = [42, W - 46];
+      for (const lx of lampPositions) {
+        ctx.fillStyle = '#374151';
+        ctx.fillRect(lx, streetY - 96, 6, 98);
+        ctx.fillRect(lx - 8, streetY - 96, 22, 5);
+        const lg = ctx.createRadialGradient(lx + 3, streetY - 92, 2, lx + 3, streetY - 72, 52);
+        lg.addColorStop(0, 'rgba(254, 240, 138, 0.7)');
+        lg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(lx + 3, streetY - 72, 52, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawBlock(b, isTop = false) {
+    ctx.fillStyle = b.color;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+
+    ctx.fillStyle = b.side || 'rgba(0,0,0,0.22)';
+    ctx.fillRect(b.x, b.y + b.h - 5, b.w, 5);
+
+    ctx.fillStyle = b.accent || 'rgba(255,255,255,0.25)';
+    ctx.fillRect(b.x, b.y, b.w, 3);
+
+    if (b.style === 'villa') {
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+      ctx.lineWidth = 1;
+      for (let rx = b.x + 12; rx < b.x + b.w; rx += 16) {
+        ctx.beginPath();
+        ctx.moveTo(rx, b.y + 3);
+        ctx.lineTo(rx, b.y + b.h - 5);
+        ctx.stroke();
+      }
+    } else if (b.style === 'apt' || b.style === 'pent') {
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(b.x, b.y + 3, b.w * 0.16, b.h - 8);
+    }
+
+    const winW = b.style === 'pent' ? 14 : 10;
+    const step = b.style === 'pent' ? 24 : 20;
+    const winCount = Math.floor((b.w - 10) / step);
+    const startX = b.x + (b.w - winCount * step + (step - winW)) / 2;
+    ctx.fillStyle = b.win || 'rgba(255,240,180,0.65)';
+    for (let i = 0; i < winCount; i++) {
+      ctx.fillRect(startX + i * step, b.y + 9, winW, 13);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(startX + i * step, b.y + 9, winW, 3);
+      ctx.fillStyle = b.win || 'rgba(255,240,180,0.65)';
+    }
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+    if (isTop && b.w > 40) {
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fillRect(b.x + b.w * 0.2, b.y - 3, b.w * 0.6, 3);
+    }
+  }
+
+  function draw() {
+    tick += 1;
+    const tier = getTier(score);
+
+    ctx.save();
+    if (shakeTime > 0) {
+      shakeTime -= 1;
+      const sx = (Math.random() - 0.5) * shakeMag;
+      const sy = (Math.random() - 0.5) * shakeMag;
+      ctx.translate(sx, sy);
+    }
+
+    drawBackground(tier);
+
+    cameraY += (targetCameraY - cameraY) * 0.12;
+
+    ctx.save();
+    ctx.translate(0, cameraY);
+
+    for (let i = 0; i < stack.length; i++) {
+      drawBlock(stack[i], i === stack.length - 1);
+    }
+
+    for (let i = perfectRings.length - 1; i >= 0; i--) {
+      const r = perfectRings[i];
+      r.life -= 0.05;
+      if (r.life <= 0) {
+        perfectRings.splice(i, 1);
+        continue;
+      }
+      const expand = (1 - r.life) * 18;
+      ctx.strokeStyle = `rgba(253, 224, 71, ${r.life})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(r.x - expand / 2, r.y - expand / 4, r.w + expand, r.h + expand / 2);
+    }
+
+    if (active && state !== 'gameover' && sharedOverlay.style.display !== 'flex') {
+      active.x += dir * speed;
+      if (active.x + active.w > W + 40) dir = -1;
+      if (active.x < -40) dir = 1;
+      drawBlock(active, false);
+    }
+
+    for (let i = debris.length - 1; i >= 0; i--) {
+      const d = debris[i];
+      d.vy += 0.52;
+      d.x += d.vx;
+      d.y += d.vy;
+      d.rot += d.vr;
+      ctx.save();
+      ctx.translate(d.x + d.w / 2, d.y + d.h / 2);
+      ctx.rotate(d.rot);
+      ctx.fillStyle = d.color;
+      ctx.globalAlpha = 0.78;
+      ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
+      ctx.restore();
+      if (d.y > H - cameraY + 240) debris.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.18;
+      p.life -= 0.04;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = p.life;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+    ctx.restore();
+
+    requestAnimationFrame(draw);
+  }
+
+  resetGame();
+  checkSharedParams();
+  draw();
+})();
+</script>
+</body>
+</html>
