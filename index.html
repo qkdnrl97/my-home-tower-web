@@ -71,6 +71,14 @@
     z-index: 10;
   }
 
+  #hudTopBar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
   #tierBadge {
     display: inline-flex;
     align-items: center;
@@ -83,8 +91,28 @@
     font-weight: 700;
     letter-spacing: -0.01em;
     color: #f1f5f9;
-    margin-bottom: 8px;
     backdrop-filter: blur(6px);
+  }
+
+  .langMiniSelect {
+    pointer-events: auto;
+    appearance: none;
+    -webkit-appearance: none;
+    background: rgba(11, 13, 18, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    border-radius: 999px;
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    cursor: pointer;
+    outline: none;
+    backdrop-filter: blur(6px);
+  }
+
+  .langMiniSelect option {
+    background: #1c1917;
+    color: #f8fafc;
   }
 
   #floorText {
@@ -434,7 +462,15 @@
   <canvas id="canvas"></canvas>
 
   <div id="hud">
-    <div id="tierBadge">반지하·고시원</div>
+    <div id="hudTopBar">
+      <div id="tierBadge">반지하·고시원</div>
+      <select id="langSelect" class="langMiniSelect" aria-label="Language">
+        <option value="ko">🌐 KO</option>
+        <option value="en">🌐 EN</option>
+        <option value="ja">🌐 JA</option>
+        <option value="zh">🌐 ZH</option>
+      </select>
+    </div>
     <div id="floorText">0층</div>
     <div id="priceText">평가 시세 500만 원</div>
     <div id="comboBadge"></div>
@@ -447,9 +483,9 @@
   <div id="resultOverlay" class="overlay">
     <div class="deedCard">
       <div class="deedHeader">
-        <div class="deedSubBadge">2026 내 집 마련 타워 공식 기록</div>
-        <div class="deedTitle">등기사항전부증명서</div>
-        <div class="deedStamp"><span>등기</span><span>완료</span></div>
+        <div class="deedSubBadge" id="deedSubBadge">2026 내 집 마련 타워 공식 기록</div>
+        <div class="deedTitle" id="deedTitle">등기사항전부증명서</div>
+        <div class="deedStamp"><span id="stampTop">등기</span><span id="stampBot">완료</span></div>
       </div>
 
       <div class="buildingPreviewWrap">
@@ -459,23 +495,23 @@
 
       <div class="deedTable">
         <div class="deedRow">
-          <span class="deedLabel">건축주 (소유자)</span>
+          <span class="deedLabel" id="lblOwner">건축주 (소유자)</span>
           <input id="ownerInput" type="text" maxlength="12" placeholder="이름 입력" aria-label="건축주 이름" />
         </div>
         <div class="deedRow">
-          <span class="deedLabel">달성 층수</span>
+          <span class="deedLabel" id="lblFloor">달성 층수</span>
           <span class="deedValue"><span id="resFloor">0층</span><span class="deedSubValue" id="resBest">(최고 0층)</span></span>
         </div>
         <div class="deedRow">
-          <span class="deedLabel">최대 퍼펙트</span>
+          <span class="deedLabel" id="lblCombo">최대 퍼펙트</span>
           <span class="deedValue" id="resCombo">0연속</span>
         </div>
         <div class="deedRow">
-          <span class="deedLabel">평가 시세</span>
+          <span class="deedLabel" id="lblPrice">평가 시세</span>
           <span class="deedValue deedValueAccent" id="resPrice">500만 원</span>
         </div>
         <div class="deedRow">
-          <span class="deedLabel">자산 등급</span>
+          <span class="deedLabel" id="lblTier">자산 등급</span>
           <span class="deedValue" id="resTier">반지하·고시원</span>
         </div>
       </div>
@@ -582,6 +618,267 @@
   const btnShareLink = document.getElementById('btnShareLink');
   const btnRetry = document.getElementById('btnRetry');
   const btnStartChallenge = document.getElementById('btnStartChallenge');
+  const langSelect = document.getElementById('langSelect');
+
+  /* ==================== IP 기반 자동 다국어 (KO / EN / JA / ZH) ==================== */
+  const I18N = {
+    ko: {
+      appTitle: '내 집 마련 타워',
+      startHint: '화면을 탭해 1층부터 쌓아 올리세요',
+      pricePrefix: '평가 시세 ',
+      floorUnit: '층',
+      bestFmt: (b) => `(최고 ${b}층)`,
+      comboFmt: (c) => `${c}연속`,
+      hudComboFmt: (c) => `${c}연속 퍼펙트`,
+      perfect: '퍼펙트 정렬',
+      perfectStreak: (c) => `재개발 호재 · ${c}연속 퍼펙트`,
+      shrink: '평수 축소',
+      revived: '긴급 복구 완료',
+      doubled: '역세권 호재 · 시세 2배 적용',
+      deedSub: '2026 내 집 마련 타워 공식 기록',
+      deedTitle: '등기사항전부증명서',
+      stampTop: '등기',
+      stampBot: '완료',
+      lblOwner: '건축주 (소유자)',
+      ownerPh: '이름 입력',
+      defaultOwner: '무명 건축주',
+      lblFloor: '달성 층수',
+      lblCombo: '최대 퍼펙트',
+      lblPrice: '평가 시세',
+      lblTier: '자산 등급',
+      btnRevive: '광고 · 1회 복구',
+      btnDouble: '광고 · 시세 2배',
+      btnSavePng: '등기부 PNG 저장',
+      btnShareLink: '친구에게 링크 공유',
+      btnRetry: '다시 짓기',
+      btnChallenge: '나도 내 집 짓기 도전',
+      snapTag: (f, t) => `내 건물 조감도 · ${f}층 (${t})`,
+      pngSaved: '등기부 PNG 이미지를 저장했습니다',
+      linkCopied: '공유 링크를 클립보드에 복사했습니다',
+      tiers: ['반지하·고시원', '붉은 벽돌 빌라', '한강뷰 신축 아파트', '초고층 펜트하우스', '상위 0.1% 우주 건물주'],
+      comments: [
+        '영끌에 실패했습니다. 경매로 넘어가기 전에 1회 긴급 복구로 다시 도전해 보세요.',
+        '반지하를 탈출해 빌라 건물주가 되었습니다. 다음 목표는 신축 아파트입니다.',
+        '한강뷰 신축 입성에 성공했습니다. 조금만 더 집중하면 펜트하우스가 눈앞입니다.',
+        '한강뷰를 넘어 초고층 펜트하우스에 입성했습니다. 높은 층수만큼 바람도 강합니다.',
+        '대기권을 돌파한 상위 0.1% 자산가입니다. 이제 지구 밖 부동산을 고민할 차례입니다.'
+      ]
+    },
+    en: {
+      appTitle: 'My Home Tower',
+      startHint: 'Tap the screen to stack from Floor 1',
+      pricePrefix: 'Est. Value ',
+      floorUnit: 'F',
+      bestFmt: (b) => `(Best ${b}F)`,
+      comboFmt: (c) => `${c}x`,
+      hudComboFmt: (c) => `${c}x PERFECT`,
+      perfect: 'PERFECT!',
+      perfectStreak: (c) => `REDEVELOPMENT BOOST · ${c}x`,
+      shrink: 'Area Shrunk',
+      revived: 'Emergency Bailout Complete!',
+      doubled: 'Prime Location · 2x Value!',
+      deedSub: '2026 MY HOME TOWER OFFICIAL RECORD',
+      deedTitle: 'PROPERTY TITLE DEED',
+      stampTop: 'VERI',
+      stampBot: 'FIED',
+      lblOwner: 'Owner',
+      ownerPh: 'Your Name',
+      defaultOwner: 'Anonymous Owner',
+      lblFloor: 'Floors Built',
+      lblCombo: 'Max Perfect',
+      lblPrice: 'Market Value',
+      lblTier: 'Property Tier',
+      btnRevive: 'Ad · 1x Revive',
+      btnDouble: 'Ad · 2x Value',
+      btnSavePng: 'Save Deed PNG',
+      btnShareLink: 'Share Link',
+      btnRetry: 'Build Again',
+      btnChallenge: 'Challenge This Tower',
+      snapTag: (f, t) => `Building View · ${f}F (${t})`,
+      pngSaved: 'Deed PNG saved!',
+      linkCopied: 'Share link copied!',
+      tiers: ['Semi-Basement Studio', 'Red Brick Villa', 'River-View Condo', 'Sky Penthouse', 'Top 0.1% Space Tycoon'],
+      comments: [
+        'Loan maxed out! Watch an ad for an emergency bailout and keep building.',
+        'You escaped the basement and own a villa! Next stop: river-view condo.',
+        'Welcome to your new river-view condo! A penthouse is within reach.',
+        'You entered the sky penthouse! The air is thin up here—stay focused.',
+        'Top 0.1% space tycoon! Earth real estate is no longer enough for you.'
+      ]
+    },
+    ja: {
+      appTitle: 'マイホームタワー',
+      startHint: '画面をタップして1階から積み上げよう',
+      pricePrefix: '評価額 ',
+      floorUnit: '階',
+      bestFmt: (b) => `(最高 ${b}階)`,
+      comboFmt: (c) => `${c}連続`,
+      hudComboFmt: (c) => `${c}連続パーフェクト`,
+      perfect: 'パーフェクト！',
+      perfectStreak: (c) => `再開発ボーナス・${c}連続`,
+      shrink: '面積縮小',
+      revived: '緊急復旧完了！',
+      doubled: '駅近ボーナス・資産2倍！',
+      deedSub: '2026 マイホームタワー公式記録',
+      deedTitle: '登記事項全部証明書',
+      stampTop: '登記',
+      stampBot: '完了',
+      lblOwner: '所有者',
+      ownerPh: '名前を入力',
+      defaultOwner: '匿名オーナー',
+      lblFloor: '到達階数',
+      lblCombo: '最大連続',
+      lblPrice: '評価額',
+      lblTier: '資産ランク',
+      btnRevive: '広告・1回復活',
+      btnDouble: '広告・資産2倍',
+      btnSavePng: '登記簿PNG保存',
+      btnShareLink: 'リンク共有',
+      btnRetry: 'もう一度建てる',
+      btnChallenge: '自分も挑戦する',
+      snapTag: (f, t) => `完成イメージ・${f}階 (${t})`,
+      pngSaved: '登記簿PNGを保存しました',
+      linkCopied: '共有リンクをコピーしました',
+      tiers: ['半地下・ワンルーム', '赤レンガヴィラ', 'リバービュー新築マンション', '超高層ペントハウス', '上位0.1% 宇宙オーナー'],
+      comments: [
+        'ローン限界！広告を見て1回だけ緊急復活にチャレンジしましょう。',
+        '半地下を脱出してヴィラ所有者に！次は新築マンションを目指しましょう。',
+        'リバービュー新築に入居成功！もう少しでペントハウスです。',
+        '超高層ペントハウス到達！風が強いので集中して積みましょう。',
+        '大気圏突破の上位0.1%資産家！もはや宇宙不動産の領域です。'
+      ]
+    },
+    zh: {
+      appTitle: '我的购房高塔',
+      startHint: '点击屏幕，从1层开始盖房',
+      pricePrefix: '估值 ',
+      floorUnit: '层',
+      bestFmt: (b) => `(最高 ${b}层)`,
+      comboFmt: (c) => `${c}连击`,
+      hudComboFmt: (c) => `${c}连完美`,
+      perfect: '完美对齐！',
+      perfectStreak: (c) => `拆迁利好 · ${c}连完美`,
+      shrink: '面积缩水',
+      revived: '紧急复活成功！',
+      doubled: '学区利好 · 估值翻倍！',
+      deedSub: '2026 我的购房高塔官方记录',
+      deedTitle: '不动产登记证明',
+      stampTop: '登记',
+      stampBot: '完成',
+      lblOwner: '产权人',
+      ownerPh: '输入姓名',
+      defaultOwner: '匿名业主',
+      lblFloor: '建成层数',
+      lblCombo: '最高连击',
+      lblPrice: '评估市值',
+      lblTier: '资产等级',
+      btnRevive: '广告 · 复活1次',
+      btnDouble: '广告 · 估值翻倍',
+      btnSavePng: '保存房产证PNG',
+      btnShareLink: '分享给好友',
+      btnRetry: '重新盖房',
+      btnChallenge: '我也要挑战盖房',
+      snapTag: (f, t) => `建筑效果图 · ${f}层 (${t})`,
+      pngSaved: '已保存房产证PNG图片',
+      linkCopied: '分享链接已复制',
+      tiers: ['半地下室·合租房', '红砖小洋楼', '江景新房公寓', '摩天顶层豪宅', '前0.1% 宇宙大业主'],
+      comments: [
+        '贷款告急！看广告紧急复活一次，继续往上盖吧。',
+        '成功逃离地下室升级小洋楼！下一个目标是江景新房。',
+        '成功入住江景新房！再集中精力就能拿下顶层豪宅。',
+        '已登顶摩天顶层豪宅！高处风大，小心对齐每一层。',
+        '冲破大气层的前0.1%顶级富豪！地球房产已经装不下你了。'
+      ]
+    }
+  };
+
+  function detectBrowserLang() {
+    const n = (navigator.language || 'ko').toLowerCase();
+    if (n.startsWith('ko')) return 'ko';
+    if (n.startsWith('ja')) return 'ja';
+    if (n.startsWith('zh')) return 'zh';
+    return 'en';
+  }
+
+  let currentLang = localStorage.getItem('tower_lang_manual') || detectBrowserLang();
+  if (!I18N[currentLang]) currentLang = 'ko';
+
+  function tr() { return I18N[currentLang] || I18N.ko; }
+
+  function applyLanguageUI() {
+    const t = tr();
+    document.documentElement.lang = currentLang;
+    document.title = t.appTitle;
+    if (langSelect) langSelect.value = currentLang;
+    startHint.textContent = t.startHint;
+    document.getElementById('deedSubBadge').textContent = t.deedSub;
+    document.getElementById('deedTitle').textContent = t.deedTitle;
+    document.getElementById('stampTop').textContent = t.stampTop;
+    document.getElementById('stampBot').textContent = t.stampBot;
+    document.getElementById('lblOwner').textContent = t.lblOwner;
+    ownerInput.placeholder = t.ownerPh;
+    document.getElementById('lblFloor').textContent = t.lblFloor;
+    document.getElementById('lblCombo').textContent = t.lblCombo;
+    document.getElementById('lblPrice').textContent = t.lblPrice;
+    document.getElementById('lblTier').textContent = t.lblTier;
+    btnRevive.textContent = t.btnRevive;
+    btnDouble.textContent = t.btnDouble;
+    btnSavePng.textContent = t.btnSavePng;
+    btnShareLink.textContent = t.btnShareLink;
+    btnRetry.textContent = t.btnRetry;
+    btnStartChallenge.textContent = t.btnChallenge;
+    updateHud();
+    if (resultOverlay.style.display === 'flex') {
+      resFloor.textContent = `${score}${t.floorUnit}`;
+      resBest.textContent = t.bestFmt(best);
+      resCombo.textContent = t.comboFmt(maxCombo);
+      resPrice.textContent = formatPrice(currentPrice);
+      resTier.textContent = getTier(score).name;
+      deedComment.textContent = getComment(score);
+      if (resBuildingTag) resBuildingTag.textContent = t.snapTag(score, getTier(score).name);
+    }
+  }
+
+  async function detectLangByIp() {
+    if (localStorage.getItem('tower_lang_manual')) return;
+    const mapCountry = (cc) => {
+      const c = String(cc || '').toUpperCase();
+      if (c === 'KR') return 'ko';
+      if (c === 'JP') return 'ja';
+      if (['CN', 'TW', 'HK', 'MO', 'SG'].includes(c)) return 'zh';
+      return c ? 'en' : null;
+    };
+    const fetchWithTimeout = async (url) => {
+      const ctrl = new AbortController();
+      const id = setTimeout(() => ctrl.abort(), 2200);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) { return null; }
+      finally { clearTimeout(id); }
+    };
+    let data = await fetchWithTimeout('https://get.geojs.io/v1/ip/country.json');
+    let cc = data && data.country;
+    if (!cc) {
+      data = await fetchWithTimeout('https://ipwho.is/');
+      cc = data && data.country_code;
+    }
+    const detected = mapCountry(cc);
+    if (detected && detected !== currentLang && !localStorage.getItem('tower_lang_manual')) {
+      currentLang = detected;
+      applyLanguageUI();
+    }
+  }
+
+  langSelect.addEventListener('pointerdown', (e) => e.stopPropagation());
+  langSelect.addEventListener('click', (e) => e.stopPropagation());
+  langSelect.addEventListener('change', (e) => {
+    e.stopPropagation();
+    currentLang = langSelect.value;
+    localStorage.setItem('tower_lang_manual', currentLang);
+    applyLanguageUI();
+  });
 
   const FONT_STACK = '"Pretendard Variable", "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 
@@ -592,7 +889,7 @@
 
   function getOwnerName() {
     const v = ownerInput.value.trim();
-    return v || '무명 건축주';
+    return v || tr().defaultOwner;
   }
 
   let audioCtx = null;
@@ -745,19 +1042,21 @@
   initEnvironment();
 
   function getTier(floor) {
-    if (floor < 10) return { name: '반지하·고시원', color: '#6b7280', side: '#4b5563', accent: '#9ca3af', bg1: '#1b2030', bg2: '#2d3748', win: '#fde68a', style: 'basement' };
-    if (floor < 25) return { name: '붉은 벽돌 빌라', color: '#b45309', side: '#78350f', accent: '#d97706', bg1: '#1e2942', bg2: '#475569', win: '#fef08a', style: 'villa' };
-    if (floor < 50) return { name: '한강뷰 신축 아파트', color: '#0284c7', side: '#0369a1', accent: '#38bdf8', bg1: '#1d4ed8', bg2: '#fb923c', win: '#e0f2fe', style: 'apt' };
-    if (floor < 100) return { name: '초고층 펜트하우스', color: '#6d28d9', side: '#4c1d95', accent: '#c4b5fd', bg1: '#0f172a', bg2: '#2563eb', win: '#f5f3ff', style: 'pent' };
-    return { name: '상위 0.1% 우주 건물주', color: '#d97706', side: '#92400e', accent: '#fde047', bg1: '#05070d', bg2: '#1e293b', win: '#fef08a', style: 'space' };
+    const names = tr().tiers;
+    if (floor < 10) return { name: names[0], color: '#6b7280', side: '#4b5563', accent: '#9ca3af', bg1: '#1b2030', bg2: '#2d3748', win: '#fde68a', style: 'basement' };
+    if (floor < 25) return { name: names[1], color: '#b45309', side: '#78350f', accent: '#d97706', bg1: '#1e2942', bg2: '#475569', win: '#fef08a', style: 'villa' };
+    if (floor < 50) return { name: names[2], color: '#0284c7', side: '#0369a1', accent: '#38bdf8', bg1: '#1d4ed8', bg2: '#fb923c', win: '#e0f2fe', style: 'apt' };
+    if (floor < 100) return { name: names[3], color: '#6d28d9', side: '#4c1d95', accent: '#c4b5fd', bg1: '#0f172a', bg2: '#2563eb', win: '#f5f3ff', style: 'pent' };
+    return { name: names[4], color: '#d97706', side: '#92400e', accent: '#fde047', bg1: '#05070d', bg2: '#1e293b', win: '#fef08a', style: 'space' };
   }
 
   function getComment(floor) {
-    if (floor >= 100) return '대기권을 돌파한 상위 0.1% 자산가입니다. 이제 지구 밖 부동산을 고민할 차례입니다.';
-    if (floor >= 50) return '한강뷰를 넘어 초고층 펜트하우스에 입성했습니다. 높은 층수만큼 바람도 강합니다.';
-    if (floor >= 25) return '한강뷰 신축 입성에 성공했습니다. 조금만 더 집중하면 펜트하우스가 눈앞입니다.';
-    if (floor >= 10) return '반지하를 탈출해 빌라 건물주가 되었습니다. 다음 목표는 신축 아파트입니다.';
-    return '영끌에 실패했습니다. 경매로 넘어가기 전에 1회 긴급 복구로 다시 도전해 보세요.';
+    const cs = tr().comments;
+    if (floor >= 100) return cs[4];
+    if (floor >= 50) return cs[3];
+    if (floor >= 25) return cs[2];
+    if (floor >= 10) return cs[1];
+    return cs[0];
   }
 
   function calcPrice(floor) {
@@ -769,6 +1068,20 @@
   }
 
   function formatPrice(manwon) {
+    if (currentLang === 'en') {
+      const usd = Math.round(manwon * 7.5);
+      if (usd >= 1000000) return `$${(usd / 1000000).toFixed(2)}M`;
+      return `$${usd.toLocaleString()}`;
+    }
+    if (currentLang === 'ja') {
+      const jpyMan = Math.round(manwon * 0.11);
+      if (jpyMan >= 10000) return `${(jpyMan / 10000).toFixed(1)}億円`;
+      return `${Math.max(50, jpyMan).toLocaleString()}万円`;
+    }
+    if (currentLang === 'zh') {
+      if (manwon >= 10000) return `${(manwon / 10000).toFixed(1)}亿韩元`;
+      return `${manwon.toLocaleString()}万韩元`;
+    }
     if (manwon >= 10000) {
       const eok = Math.floor(manwon / 10000);
       const rest = manwon % 10000;
@@ -807,12 +1120,13 @@
   }
 
   function updateHud() {
+    const t = tr();
     const tier = getTier(score);
     tierBadge.textContent = tier.name;
-    floorText.textContent = `${score}층`;
-    priceText.textContent = `평가 시세 ${formatPrice(currentPrice)}`;
+    floorText.textContent = `${score}${t.floorUnit}`;
+    priceText.textContent = `${t.pricePrefix}${formatPrice(currentPrice)}`;
     if (combo >= 2) {
-      comboBadge.textContent = `${combo}연속 퍼펙트`;
+      comboBadge.textContent = t.hudComboFmt(combo);
       comboBadge.style.opacity = '1';
     } else {
       comboBadge.style.opacity = '0';
@@ -1023,13 +1337,14 @@
     }
     playNote(150, 0.35, 'sawtooth', 0.22);
 
-    resFloor.textContent = `${score}층`;
-    resBest.textContent = `(최고 ${best}층)`;
-    resCombo.textContent = `${maxCombo}연속`;
+    const t = tr();
+    resFloor.textContent = `${score}${t.floorUnit}`;
+    resBest.textContent = t.bestFmt(best);
+    resCombo.textContent = t.comboFmt(maxCombo);
     resPrice.textContent = formatPrice(currentPrice);
     resTier.textContent = getTier(score).name;
     deedComment.textContent = getComment(score);
-    if (resBuildingTag) resBuildingTag.textContent = `내 건물 조감도 · ${score}층 (${getTier(score).name})`;
+    if (resBuildingTag) resBuildingTag.textContent = t.snapTag(score, getTier(score).name);
     if (resBuildingPreview) {
       const pCtx = resBuildingPreview.getContext('2d');
       drawBuildingSnapshot(pCtx, 0, 0, resBuildingPreview.width, resBuildingPreview.height, stack, score);
@@ -1057,9 +1372,9 @@
       let newW = top.w;
       if (combo >= 3) {
         newW = Math.min(INIT_W, top.w + 10);
-        showToast(`재개발 호재 · ${combo}연속 퍼펙트`, '#fde047');
+        showToast(tr().perfectStreak(combo), '#fde047');
       } else {
-        showToast('퍼펙트 정렬', '#7dd3fc');
+        showToast(tr().perfect, '#7dd3fc');
       }
       const placed = {
         x: top.x - (newW - top.w) / 2,
@@ -1101,7 +1416,7 @@
       shakeTime = 7;
       shakeMag = 3.5;
       spawnParticles(cutX, active.y + BLOCK_H / 2, Math.abs(diff), '#fca5a5', 8);
-      showToast('평수 축소', '#fca5a5');
+      showToast(tr().shrink, '#fca5a5');
       playNote(210, 0.1, 'sine', 0.16);
     }
 
@@ -1134,14 +1449,14 @@
       const top = stack[stack.length - 1];
       top.w = Math.max(top.w, 120);
       spawnActive();
-      showToast('긴급 복구 완료', '#86efac');
+      showToast(tr().revived, '#86efac');
     } else if (type === 'double' && !doubled) {
       doubled = true;
       currentPrice = calcPrice(score) * 2;
       resPrice.textContent = formatPrice(currentPrice);
-      priceText.textContent = `평가 시세 ${formatPrice(currentPrice)}`;
+      priceText.textContent = `${tr().pricePrefix}${formatPrice(currentPrice)}`;
       btnDouble.disabled = true;
-      showToast('역세권 호재 · 시세 2배 적용', '#fde047');
+      showToast(tr().doubled, '#fde047');
     }
   };
 
@@ -1613,6 +1928,8 @@
     requestAnimationFrame(draw);
   }
 
+  applyLanguageUI();
+  detectLangByIp();
   resetGame();
   checkSharedParams();
   requestAnimationFrame(() => resize());
