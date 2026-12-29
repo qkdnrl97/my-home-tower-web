@@ -201,13 +201,46 @@
   .deedCard {
     width: 100%;
     max-width: 352px;
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto;
     background: var(--paper-bg);
     color: var(--ink-primary);
     border: 2px solid var(--border-strong);
     border-radius: 12px;
-    padding: 18px 18px 16px;
+    padding: 15px 16px 14px;
     box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
     position: relative;
+  }
+
+  .buildingPreviewWrap {
+    position: relative;
+    width: 100%;
+    height: 118px;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1.5px solid var(--border-soft);
+    margin-bottom: 10px;
+    background: #1b2030;
+  }
+
+  .buildingPreviewWrap canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .buildingPreviewTag {
+    position: absolute;
+    left: 8px;
+    top: 7px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #fef3c7;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    pointer-events: none;
   }
 
   .deedHeader {
@@ -419,6 +452,11 @@
         <div class="deedStamp"><span>등기</span><span>완료</span></div>
       </div>
 
+      <div class="buildingPreviewWrap">
+        <canvas id="resBuildingPreview" width="640" height="236"></canvas>
+        <span class="buildingPreviewTag" id="resBuildingTag">완공 건물 조감도</span>
+      </div>
+
       <div class="deedTable">
         <div class="deedRow">
           <span class="deedLabel">건축주 (소유자)</span>
@@ -466,6 +504,11 @@
       </div>
 
       <div class="sharedNotice" id="sharedNoticeText">건축주님의 내 집 기록이 도착했습니다.</div>
+
+      <div class="buildingPreviewWrap">
+        <canvas id="sharedBuildingPreview" width="640" height="236"></canvas>
+        <span class="buildingPreviewTag" id="sharedBuildingTag">완공 건물 조감도</span>
+      </div>
 
       <div class="deedTable">
         <div class="deedRow">
@@ -520,6 +563,8 @@
   const resPrice = document.getElementById('resPrice');
   const resTier = document.getElementById('resTier');
   const deedComment = document.getElementById('deedComment');
+  const resBuildingPreview = document.getElementById('resBuildingPreview');
+  const resBuildingTag = document.getElementById('resBuildingTag');
 
   const sharedNoticeText = document.getElementById('sharedNoticeText');
   const sharedOwner = document.getElementById('sharedOwner');
@@ -528,6 +573,8 @@
   const sharedPrice = document.getElementById('sharedPrice');
   const sharedTier = document.getElementById('sharedTier');
   const sharedComment = document.getElementById('sharedComment');
+  const sharedBuildingPreview = document.getElementById('sharedBuildingPreview');
+  const sharedBuildingTag = document.getElementById('sharedBuildingTag');
 
   const btnRevive = document.getElementById('btnRevive');
   const btnDouble = document.getElementById('btnDouble');
@@ -830,6 +877,142 @@
     spawnActive();
   }
 
+  function drawBuildingSnapshot(targetCtx, x, y, width, height, blocks, floorNum) {
+    const tier = getTier(floorNum);
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.rect(x, y, width, height);
+    targetCtx.clip();
+
+    // 하늘 그라데이션
+    const grad = targetCtx.createLinearGradient(x, y, x, y + height);
+    grad.addColorStop(0, tier.bg1);
+    grad.addColorStop(1, tier.bg2);
+    targetCtx.fillStyle = grad;
+    targetCtx.fillRect(x, y, width, height);
+
+    // 은은한 별/달
+    targetCtx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    for (let i = 0; i < 18; i++) {
+      const sx = x + ((i * 73 + 29) % Math.max(1, width));
+      const sy = y + ((i * 41 + 17) % Math.max(1, Math.floor(height * 0.55)));
+      targetCtx.beginPath();
+      targetCtx.arc(sx, sy, (i % 3 === 0 ? 1.8 : 1.1), 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+    targetCtx.fillStyle = floorNum >= 25 && floorNum < 50 ? 'rgba(254, 215, 170, 0.85)' : 'rgba(254, 240, 138, 0.88)';
+    targetCtx.beginPath();
+    targetCtx.arc(x + width - 38, y + 32, 14, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    // 원경 스카이라인
+    targetCtx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+    const groundY = y + height - 22;
+    for (let sx = x; sx < x + width; sx += 36) {
+      const sh = 26 + ((sx * 19) % 44);
+      targetCtx.fillRect(sx, groundY - sh, 28, sh);
+    }
+
+    // 지반
+    targetCtx.fillStyle = '#1e293b';
+    targetCtx.fillRect(x, groundY, width, 24);
+    targetCtx.fillStyle = '#334155';
+    targetCtx.fillRect(x, groundY, width, 4);
+
+    // 블록 리스트 준비 (공유 뷰어 등 실제 stack이 없을 때는 층수에 맞춰 자동 생성)
+    let drawList = Array.isArray(blocks) && blocks.length ? blocks : [];
+    if (!drawList.length) {
+      const count = Math.max(1, Math.min(28, floorNum + 1));
+      const baseW = 190;
+      for (let i = 0; i < count; i++) {
+        const mappedFloor = Math.round((i / Math.max(1, count - 1)) * floorNum);
+        const bt = getTier(mappedFloor);
+        const shrink = Math.max(0.55, 1 - (i / Math.max(12, count)) * 0.34);
+        const bw = baseW * shrink;
+        drawList.push({
+          x: (220 - bw) / 2,
+          w: bw,
+          color: bt.color,
+          side: bt.side,
+          accent: bt.accent,
+          win: bt.win
+        });
+      }
+    }
+
+    // 타워 전체 높이와 폭을 미리보기 박스에 딱 맞게 축소 스케일링
+    const maxDisplayFloors = 36;
+    const sampled = drawList.length <= maxDisplayFloors
+      ? drawList
+      : Array.from({ length: maxDisplayFloors }, (_, idx) =>
+          drawList[Math.floor((idx * (drawList.length - 1)) / (maxDisplayFloors - 1))]
+        );
+
+    const minX = Math.min(...sampled.map(b => b.x));
+    const maxX = Math.max(...sampled.map(b => b.x + b.w));
+    const spanW = Math.max(60, maxX - minX);
+    const maxBoxW = width * 0.42;
+    const maxBoxH = height - 46;
+    const blockH = Math.max(4, Math.min(22, maxBoxH / Math.max(1, sampled.length)));
+    const scaleX = Math.min(1, maxBoxW / spanW);
+    const towerW = spanW * scaleX;
+    const offsetX = x + (width - towerW) / 2 - minX * scaleX;
+
+    // 1층~꼭대기층 순서대로 그리기
+    for (let i = 0; i < sampled.length; i++) {
+      const b = sampled[i];
+      const bx = offsetX + b.x * scaleX;
+      const bw = Math.max(10, b.w * scaleX);
+      const by = groundY - (i + 1) * blockH;
+
+      targetCtx.fillStyle = b.color || tier.color;
+      targetCtx.fillRect(bx, by, bw, blockH);
+
+      targetCtx.fillStyle = b.side || 'rgba(0,0,0,0.22)';
+      targetCtx.fillRect(bx, by + blockH - Math.max(1.5, blockH * 0.18), bw, Math.max(1.5, blockH * 0.18));
+
+      targetCtx.fillStyle = b.accent || 'rgba(255,255,255,0.25)';
+      targetCtx.fillRect(bx, by, bw, Math.max(1, blockH * 0.12));
+
+      // 창문
+      if (blockH >= 6 && bw >= 16) {
+        const wStep = Math.max(7, Math.min(14, bw / 5));
+        const winW = Math.max(3, wStep * 0.48);
+        const winH = Math.max(3, blockH * 0.44);
+        const cols = Math.max(1, Math.floor((bw - 6) / wStep));
+        const sx0 = bx + (bw - cols * wStep + (wStep - winW)) / 2;
+        targetCtx.fillStyle = b.win || '#fde68a';
+        for (let c = 0; c < cols; c++) {
+          targetCtx.fillRect(sx0 + c * wStep, by + blockH * 0.25, winW, winH);
+        }
+      }
+    }
+
+    // 꼭대기 지붕 안테나/왕관 포인트
+    const topB = sampled[sampled.length - 1];
+    if (topB) {
+      const topCx = offsetX + (topB.x + topB.w / 2) * scaleX;
+      const topY = groundY - sampled.length * blockH;
+      const topW = Math.max(10, topB.w * scaleX);
+      targetCtx.fillStyle = tier.accent || '#fde047';
+      targetCtx.fillRect(topCx - topW * 0.3, topY - 4, topW * 0.6, 4);
+      if (floorNum >= 25) {
+        targetCtx.strokeStyle = '#fef08a';
+        targetCtx.lineWidth = 2;
+        targetCtx.beginPath();
+        targetCtx.moveTo(topCx, topY - 4);
+        targetCtx.lineTo(topCx, topY - 16);
+        targetCtx.stroke();
+        targetCtx.fillStyle = '#f87171';
+        targetCtx.beginPath();
+        targetCtx.arc(topCx, topY - 17, 2.5, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+    }
+
+    targetCtx.restore();
+  }
+
   function triggerGameOver() {
     state = 'gameover';
     shakeTime = 16;
@@ -846,6 +1029,11 @@
     resPrice.textContent = formatPrice(currentPrice);
     resTier.textContent = getTier(score).name;
     deedComment.textContent = getComment(score);
+    if (resBuildingTag) resBuildingTag.textContent = `내 건물 조감도 · ${score}층 (${getTier(score).name})`;
+    if (resBuildingPreview) {
+      const pCtx = resBuildingPreview.getContext('2d');
+      drawBuildingSnapshot(pCtx, 0, 0, resBuildingPreview.width, resBuildingPreview.height, stack, score);
+    }
 
     btnRevive.disabled = usedRevive;
     btnDouble.disabled = doubled;
@@ -960,7 +1148,7 @@
   function generateDeedPngDataUrl() {
     const out = document.createElement('canvas');
     out.width = 720;
-    out.height = 960;
+    out.height = 1140;
     const o = out.getContext('2d');
 
     const owner = getOwnerName();
@@ -971,34 +1159,34 @@
 
     // 배경 및 공식 이중 테두리
     o.fillStyle = '#fcfaf5';
-    o.fillRect(0, 0, 720, 960);
+    o.fillRect(0, 0, 720, 1140);
     o.strokeStyle = '#292524';
     o.lineWidth = 8;
-    o.strokeRect(28, 28, 664, 904);
+    o.strokeRect(28, 28, 664, 1084);
     o.lineWidth = 2;
-    o.strokeRect(42, 42, 636, 876);
+    o.strokeRect(42, 42, 636, 1056);
 
     // 상단 문서 헤더
     o.textAlign = 'center';
     o.fillStyle = '#78716c';
     o.font = `700 20px ${FONT_STACK}`;
-    o.fillText('2026 내 집 마련 타워 공식 기록', 360, 108);
+    o.fillText('2026 내 집 마련 타워 공식 기록', 360, 102);
 
     o.fillStyle = '#1c1917';
     o.font = `800 44px ${FONT_STACK}`;
-    o.fillText('등기사항전부증명서', 360, 168);
+    o.fillText('등기사항전부증명서', 360, 160);
 
     // 구분선
     o.strokeStyle = '#292524';
     o.lineWidth = 4;
     o.beginPath();
-    o.moveTo(72, 204);
-    o.lineTo(648, 204);
+    o.moveTo(72, 194);
+    o.lineTo(648, 194);
     o.stroke();
 
     // 우측 상단 등기완료 직인
     o.save();
-    o.translate(596, 128);
+    o.translate(596, 122);
     o.rotate(-0.14);
     o.strokeStyle = 'rgba(185, 28, 28, 0.8)';
     o.lineWidth = 4;
@@ -1009,6 +1197,18 @@
     o.fillText('완료', 0, 24);
     o.restore();
 
+    // 완공 건물 조감도 프레임
+    drawBuildingSnapshot(o, 84, 218, 552, 224, stack, score);
+    o.strokeStyle = '#292524';
+    o.lineWidth = 3;
+    o.strokeRect(84, 218, 552, 224);
+    o.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    o.fillRect(96, 230, 248, 32);
+    o.textAlign = 'left';
+    o.fillStyle = '#fef3c7';
+    o.font = `700 17px ${FONT_STACK}`;
+    o.fillText(`완공 조감도 · ${score}층 (${tierName})`, 108, 252);
+
     // 표 항목 (통일된 크기·굵기·간격)
     const rows = [
       { label: '건축주 (소유자)', value: owner, accent: false },
@@ -1018,7 +1218,7 @@
       { label: '자산 등급', value: tierName, accent: false }
     ];
 
-    let y = 278;
+    let y = 506;
     for (const row of rows) {
       o.textAlign = 'left';
       o.fillStyle = '#575047';
@@ -1034,16 +1234,16 @@
       o.lineWidth = 2;
       o.setLineDash([6, 6]);
       o.beginPath();
-      o.moveTo(84, y + 26);
-      o.lineTo(636, y + 26);
+      o.moveTo(84, y + 24);
+      o.lineTo(636, y + 24);
       o.stroke();
       o.setLineDash([]);
-      y += 84;
+      y += 78;
     }
 
     // 평가 코멘트 박스
     o.fillStyle = '#f3eee4';
-    o.fillRect(84, 700, 552, 108);
+    o.fillRect(84, 906, 552, 104);
     o.textAlign = 'center';
     o.fillStyle = '#443e37';
     o.font = `500 22px ${FONT_STACK}`;
@@ -1051,16 +1251,16 @@
     const mid = Math.ceil(comment.length / 2);
     const splitIdx = comment.indexOf(' ', mid - 6);
     if (splitIdx > 0 && comment.length > 26) {
-      o.fillText(comment.slice(0, splitIdx), 360, 744);
-      o.fillText(comment.slice(splitIdx + 1), 360, 780);
+      o.fillText(comment.slice(0, splitIdx), 360, 948);
+      o.fillText(comment.slice(splitIdx + 1), 360, 984);
     } else {
-      o.fillText(comment, 360, 762);
+      o.fillText(comment, 360, 966);
     }
 
     // 하단 발급 정보
     o.fillStyle = '#78716c';
     o.font = `600 20px ${FONT_STACK}`;
-    o.fillText(`발급일자 ${dateStr} · 내 집 마련 타워`, 360, 872);
+    o.fillText(`발급일자 ${dateStr} · 내 집 마련 타워`, 360, 1062);
 
     return out.toDataURL('image/png');
   }
@@ -1157,6 +1357,11 @@
     sharedPrice.textContent = formatPrice(parsedPrice);
     sharedTier.textContent = parsedGrade;
     sharedComment.textContent = getComment(parsedFloor);
+    if (sharedBuildingTag) sharedBuildingTag.textContent = `완공 건물 조감도 · ${parsedFloor}층 (${parsedGrade})`;
+    if (sharedBuildingPreview) {
+      const sCtx = sharedBuildingPreview.getContext('2d');
+      drawBuildingSnapshot(sCtx, 0, 0, sharedBuildingPreview.width, sharedBuildingPreview.height, [], parsedFloor);
+    }
     sharedOverlay.style.display = 'flex';
     return true;
   }
